@@ -15,10 +15,9 @@ pub fn handle_request(buf: &[u8]) -> Vec<u8> {
 
     let (question, _) = parse_dns_question(buf, HEADER_BYTES);
 
-    let answer = DnsAnswer { name: "codecrafters.io".to_string() , ttl: 60, ip: Ipv4Addr::new(8,8,8,8) };
+    let answer = DnsAnswer { name: question.get_qname().to_string() , ttl: 60, ip: Ipv4Addr::new(8,8,8,8) };
 
     let mut response = Vec::new();
-
     response.extend_from_slice(&header.to_bytes());
     response.extend_from_slice(&question.to_bytes());
     response.extend_from_slice(&answer.to_bytes());

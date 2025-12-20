@@ -24,6 +24,10 @@ impl DnsQuestion {
 
         buf
     }
+
+    pub fn get_qname(&self) -> &str {
+        &self.qname
+    }
 }
 
 fn parse_qname(buf: &[u8], mut offset: usize) -> (String, usize) {
