@@ -18,6 +18,7 @@ pub fn handle_request(buf: &[u8]) -> Vec<u8> {
     let answer = DnsAnswer { name: "codecrafters.io".to_string() , ttl: 60, ip: Ipv4Addr::new(8,8,8,8) };
 
     let mut response = Vec::new();
+
     response.extend_from_slice(&header.to_bytes());
     response.extend_from_slice(&question.to_bytes());
     response.extend_from_slice(&answer.to_bytes());

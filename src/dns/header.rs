@@ -58,7 +58,8 @@ pub fn parse_dns_header(buf: &[u8]) -> DnsHeader {
 
     let ra = (flags2 & 0b1000_0000) >> 7;
     let z = (flags2 & 0b0111_0000) >> 4;
-    let rcode = flags2 & 0b0000_1111;
+    
+    let rcode: u8 = if opcode == 0 { 0 } else { 4 };
 
     let qdcount = u16::from_be_bytes([buf[4], buf[5]]);
     let ancount = u16::from_be_bytes([buf[6], buf[7]]);
