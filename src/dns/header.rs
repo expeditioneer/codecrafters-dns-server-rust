@@ -1,5 +1,13 @@
 pub const HEADER_BYTES: usize = 12;
 
+#[derive(Debug, PartialEq)]
+pub enum DnsHeaderError {
+    BufferTooShort,
+    InvalidZBits(u8),
+}
+
+#[derive(Clone)]
+#[derive(Copy)]
 #[derive(Debug)]
 pub struct DnsHeader {
     pub id: u16,      // Packet Identifier (16 bits)
@@ -39,10 +47,10 @@ impl DnsHeader {
         buf
     }
 }
-
-pub fn parse_dns_header(buf: &[u8]) -> DnsHeader {
-    // Ensure buf has at least 12 bytes
-    assert!(buf.len() >= HEADER_BYTES, "Buffer too short for DNS header");
+pub fn parse_dns_header(buf: &[u8]) -> Result<DnsHeader, DnsHeaderError> {
+    if buf.len() < HEADER_BYTES {
+        return Err(DnsHeaderError::BufferTooShort);
+    }
 
     let id = u16::from_be_bytes([buf[0], buf[1]]);
 
@@ -58,15 +66,18 @@ pub fn parse_dns_header(buf: &[u8]) -> DnsHeader {
 
     let ra = (flags2 & 0b1000_0000) >> 7;
     let z = (flags2 & 0b0111_0000) >> 4;
-    
-    let rcode: u8 = if opcode == 0 { 0 } else { 4 };
+    let rcode = flags2 & 0b1111;
+
+    if z != 0 {
+        return Err(DnsHeaderError::InvalidZBits(z));
+    }
 
     let qdcount = u16::from_be_bytes([buf[4], buf[5]]);
     let ancount = u16::from_be_bytes([buf[6], buf[7]]);
     let nscount = u16::from_be_bytes([buf[8], buf[9]]);
     let arcount = u16::from_be_bytes([buf[10], buf[11]]);
 
-    DnsHeader {
+    Ok(DnsHeader {
         id,
         qr,
         opcode,
@@ -80,5 +91,113 @@ pub fn parse_dns_header(buf: &[u8]) -> DnsHeader {
         ancount,
         nscount,
         arcount,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_dns_header_to_bytes() {
+        let header = DnsHeader {
+            id: 0xABCD,
+            qr: 1,
+            opcode: 0,
+            aa: 1,
+            tc: 0,
+            rd: 1,
+            ra: 1,
+            z: 0,
+            rcode: 0,
+            qdcount: 1,
+            ancount: 2,
+            nscount: 3,
+            arcount: 4,
+        };
+
+        let bytes = header.to_bytes();
+
+        assert_eq!(
+            bytes,
+            [
+                0xAB, 0xCD,             // ID
+                0b1000_0101,             // flags1: QR=1, AA=1, RD=1
+                0b1000_0000,             // flags2: RA=1
+                0x00, 0x01,             // QDCOUNT
+                0x00, 0x02,             // ANCOUNT
+                0x00, 0x03,             // NSCOUNT
+                0x00, 0x04,             // ARCOUNT
+            ]
+        );
+    }
+
+    #[test]
+    fn test_parse_dns_header() {
+        let buf = [
+            0x12, 0x34,             // ID
+            0b0010_1011,             // QR=0, OPCODE=5, AA=0, TC=0, RD=1
+            0b1000_1111,             // RA=1, Z=1, RCODE=15
+            0x00, 0x01,             // QDCOUNT
+            0x00, 0x02,             // ANCOUNT
+            0x00, 0x03,             // NSCOUNT
+            0x00, 0x04,             // ARCOUNT
+        ];
+
+        let header = parse_dns_header(&buf).unwrap();
+
+        assert_eq!(header.id, 0x1234);
+        assert_eq!(header.qr, 0);
+        assert_eq!(header.opcode, 5);
+        assert_eq!(header.rd, 1);
+        assert_eq!(header.ra, 1);
+        assert_eq!(header.z, 0);
+        assert_eq!(header.qdcount, 1);
+        assert_eq!(header.ancount, 2);
+        assert_eq!(header.nscount, 3);
+        assert_eq!(header.arcount, 4);
+    }
+
+    #[test]
+    fn test_round_trip_dns_header() {
+        let header = DnsHeader {
+            id: 0xFFFF,
+            qr: 1,
+            opcode: 3,
+            aa: 1,
+            tc: 1,
+            rd: 1,
+            ra: 1,
+            z: 0,
+            rcode: 2,
+            qdcount: 10,
+            ancount: 20,
+            nscount: 30,
+            arcount: 40,
+        };
+
+        let bytes = header.to_bytes();
+        let parsed = parse_dns_header(&bytes).unwrap();
+
+        assert_eq!(parsed.id, header.id);
+        assert_eq!(parsed.qr, header.qr);
+        assert_eq!(parsed.opcode, header.opcode);
+        assert_eq!(parsed.aa, header.aa);
+        assert_eq!(parsed.tc, header.tc);
+        assert_eq!(parsed.rd, header.rd);
+        assert_eq!(parsed.ra, header.ra);
+        assert_eq!(parsed.z, header.z);
+        assert_eq!(parsed.qdcount, header.qdcount);
+        assert_eq!(parsed.ancount, header.ancount);
+        assert_eq!(parsed.nscount, header.nscount);
+        assert_eq!(parsed.arcount, header.arcount);
+    }
+
+    #[test]
+    fn test_parse_dns_header_short_buffer() {
+        let buf = [0u8; 5];
+        let result = parse_dns_header(&buf);
+        
+        assert!(result.is_err());
     }
 }
