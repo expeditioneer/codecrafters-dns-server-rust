@@ -1,7 +1,6 @@
 use std::net::Ipv4Addr;
 
-#[derive(Debug)]
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct DnsAnswer {
     pub name: String,
     pub ttl: u32,

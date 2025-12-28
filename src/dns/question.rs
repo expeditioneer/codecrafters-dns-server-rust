@@ -31,7 +31,7 @@ impl DnsQuestion {
     }
 }
 
-fn parse_qname(buf: &[u8], mut offset: usize) -> Result<(String, usize), &'static str> {
+pub(crate) fn parse_qname(buf: &[u8], mut offset: usize) -> Result<(String, usize), &'static str> {
     let mut labels = Vec::new();
     let mut jumped = false;
     let mut original_offset = offset;
@@ -151,7 +151,7 @@ mod tests {
     fn dns_question_round_trip() {
         let q = DnsQuestion {
             qname: "example.com".to_string(),
-            qtype: 15,  // MX
+            qtype: 15, // MX
             qclass: 1,
         };
 
@@ -167,12 +167,33 @@ mod tests {
 
     #[test]
     fn parse_qname_with_pointer() {
-    let buf = vec![
-        3, b'w', b'w', b'w', 7, b'e', b'x', b'a', b'm', b'p', b'l', b'e', 3, b'c', b'o', b'm', 0,
-        3, b'f', b'o', b'o', 0b1100_0000, 0,
-    ];
+        let buf = vec![
+            3,
+            b'w',
+            b'w',
+            b'w',
+            7,
+            b'e',
+            b'x',
+            b'a',
+            b'm',
+            b'p',
+            b'l',
+            b'e',
+            3,
+            b'c',
+            b'o',
+            b'm',
+            0,
+            3,
+            b'f',
+            b'o',
+            b'o',
+            0b1100_0000,
+            0,
+        ];
 
-    let (name, _) = parse_qname(&buf, 17).unwrap();
-    assert_eq!(name, "foo.www.example.com");
+        let (name, _) = parse_qname(&buf, 17).unwrap();
+        assert_eq!(name, "foo.www.example.com");
     }
 }

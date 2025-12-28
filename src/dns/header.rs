@@ -1,14 +1,16 @@
 pub const HEADER_BYTES: usize = 12;
 
-#[derive(Debug, PartialEq)]
+use thiserror::Error;
+
+#[derive(Debug, PartialEq, Error)]
 pub enum DnsHeaderError {
+    #[error("buffer too short")]
     BufferTooShort,
+    #[error("invalid Z bits: {0}")]
     InvalidZBits(u8),
 }
 
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct DnsHeader {
     pub id: u16,      // Packet Identifier (16 bits)
     pub qr: u8,       // 1 bit
@@ -121,13 +123,18 @@ mod tests {
         assert_eq!(
             bytes,
             [
-                0xAB, 0xCD,             // ID
-                0b1000_0101,             // flags1: QR=1, AA=1, RD=1
-                0b1000_0000,             // flags2: RA=1
-                0x00, 0x01,             // QDCOUNT
-                0x00, 0x02,             // ANCOUNT
-                0x00, 0x03,             // NSCOUNT
-                0x00, 0x04,             // ARCOUNT
+                0xAB,
+                0xCD,        // ID
+                0b1000_0101, // flags1: QR=1, AA=1, RD=1
+                0b1000_0000, // flags2: RA=1
+                0x00,
+                0x01, // QDCOUNT
+                0x00,
+                0x02, // ANCOUNT
+                0x00,
+                0x03, // NSCOUNT
+                0x00,
+                0x04, // ARCOUNT
             ]
         );
     }
@@ -135,13 +142,18 @@ mod tests {
     #[test]
     fn test_parse_dns_header() {
         let buf = [
-            0x12, 0x34,             // ID
-            0b0010_1011,             // QR=0, OPCODE=5, AA=0, TC=0, RD=1
-            0b1000_1111,             // RA=1, Z=1, RCODE=15
-            0x00, 0x01,             // QDCOUNT
-            0x00, 0x02,             // ANCOUNT
-            0x00, 0x03,             // NSCOUNT
-            0x00, 0x04,             // ARCOUNT
+            0x12,
+            0x34,        // ID
+            0b0010_1011, // QR=0, OPCODE=5, AA=0, TC=0, RD=1
+            0b1000_1111, // RA=1, Z=1, RCODE=15
+            0x00,
+            0x01, // QDCOUNT
+            0x00,
+            0x02, // ANCOUNT
+            0x00,
+            0x03, // NSCOUNT
+            0x00,
+            0x04, // ARCOUNT
         ];
 
         let header = parse_dns_header(&buf).unwrap();
@@ -197,7 +209,7 @@ mod tests {
     fn test_parse_dns_header_short_buffer() {
         let buf = [0u8; 5];
         let result = parse_dns_header(&buf);
-        
+
         assert!(result.is_err());
     }
 }
